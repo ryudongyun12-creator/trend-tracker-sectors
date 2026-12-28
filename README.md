@@ -12,6 +12,7 @@
 | `trend_scan.py` | 매일 실행되는 스캔 작업 |
 | `sectors.json` | 종목별 상세 섹터, 산업 묶음, 같은 섹터와의 상관계수 |
 | `universe_seed.json` | 2026-12-12에 받은 Nasdaq 종목 목록 (주식 수·산업). Nasdaq이 막힌 날 사용 |
+| `yahoo_seed.json` | 위 목록에 없는 158종목의 주식 수·산업 (2026-12-24~25에 Yahoo에서 받음) |
 | `requirements.txt` | 스캔에 필요한 파이썬 패키지 |
 | `.github/workflows/pages.yml` | 자동 실행 일정과 순서 |
 

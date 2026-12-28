@@ -31,6 +31,7 @@ CHUNK = 200
 REFINE_MINUTES = 25   # 대체 목록일 때 후보 종목 시총·섹터를 받는 최대 시간(분)
 YAHOO_INFO_DAYS = 90  # Yahoo에서 받은 주식 수·섹터를 다시 받지 않고 쓰는 기간(일)
 SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "universe_seed.json")   # 2026-12-12 Nasdaq 목록
+YAHOO_SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "yahoo_seed.json")   # 그 목록에 없는 종목의 Yahoo 주식 수 (2026-12-24~25)
 SECTORS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sectors.json")    # 종목별 상세 섹터와 상관계수
 PEERS = 15            # 섹터마다 보여 줄 비선정 비교 종목 수
 
@@ -105,12 +106,16 @@ def load_saved(path):
 
 
 def load_yahoo_info(path):
-    """전에 Yahoo에서 받아 둔 종목 정보 {티커: [받은 날짜, 주식 수, 섹터, 산업]}. 오래된 것은 버림."""
-    if not os.path.exists(path):
-        return {}
+    """전에 Yahoo에서 받아 둔 종목 정보 {티커: [받은 날짜, 주식 수, 섹터, 산업]}. 오래된 것은 버림.
+
+    아직 받아 둔 것에 없는 종목은 저장소의 yahoo_seed.json으로 채움."""
     oldest = (dt.date.fromisoformat(today_kst()) - dt.timedelta(days=YAHOO_INFO_DAYS)).isoformat()
-    with open(path, encoding="utf-8") as f:
-        return {t: v for t, v in json.load(f).items() if v[0] >= oldest}
+    info = {}
+    for p in (YAHOO_SEED, path):
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as f:
+                info.update({t: v for t, v in json.load(f).items() if v[0] >= oldest})
+    return info
 
 
 def attach_saved(uni, saved, yahoo):
