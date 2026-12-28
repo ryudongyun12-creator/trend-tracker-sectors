@@ -340,6 +340,27 @@ def template_peers(sec, shown, scanned):
     return {name: sorted(v, key=lambda x: -x[1])[:PEERS] for name, v in peers.items()}
 
 
+def company_key(name, ticker):
+    """GOOG·GOOGL처럼 한 회사의 여러 주식을 한 곳으로 세기 위한 이름. 'Class A' 같은 주식 종류 앞까지만 씀."""
+    base = re.split(r"\s+(?:class|series)\s+[a-z]\b|\s+(?:common|ordinary|capital|preferred|depositary|american depositary)\s+",
+                    str(name or "").lower())[0]
+    return re.sub(r"[^a-z0-9]", "", base) or ticker
+
+
+def sector_totals(sec, df, keep):
+    """상세 섹터별 [산업, 스캔한 회사 수, 스캔한 종목 전체의 RS 중앙값]. 충족 비율의 분모.
+
+    분류표에 있거나 시총 $50M 이상으로 확인된 종목만 셈. 펀드·ETN처럼 업종이 아닌 묶음은 뺌."""
+    d = df[~(df["market_cap"] < MIN_CAP)]
+    d = d[d["yf"].isin(list(sec["tickers"])) | (d["market_cap"] >= MIN_CAP) | d["yf"].isin(keep["yf"])]
+    where = [sector_of(sec, t, i) for t, i in zip(d["yf"], d["industry"])]
+    d = d.assign(group=[w[0] for w in where], sector=[w[1] for w in where],
+                 co=[company_key(n, t) for n, t in zip(d["name"], d["yf"])])
+    skip = set(sec["not_industry"])
+    return {name: [g["group"].iloc[0], int(g["co"].nunique()), int(g["rs"].median())]
+            for name, g in d.groupby("sector") if name not in skip}
+
+
 def main():
     started = time.time()
     state = sys.argv[1] if len(sys.argv) > 1 else "state"
@@ -392,9 +413,10 @@ def main():
     unknown = [t for t, w in where.items() if w[1] == "미분류"]
     log(f"상세 섹터를 못 찾은 종목 {len(unknown)}개: {' '.join(unknown[:50])}")
     peers = template_peers(sec, dict(zip(keep["yf"], keep["industry"])), set(df["yf"]))
-    cols = ["t", "name", "mcap", "tier", "group", "sector", "corr", "price", "rs", "from_high", "from_low",
+    totals = sector_totals(sec, df, keep)
+    cols = ["t", "co", "name", "mcap", "tier", "group", "sector", "corr", "price", "rs", "from_high", "from_low",
             "trend_days", "c1", "c2", "c4", "c5", "c6", "c7"]
-    rows = [[x.yf, x.name, r(x.market_cap), tier(x.market_cap), *where[x.yf],
+    rows = [[x.yf, company_key(x.name, x.yf), x.name, r(x.market_cap), tier(x.market_cap), *where[x.yf],
              r(x.price), int(x.rs), r(x.from_high), r(x.from_low), int(x.trend_days),
              int(x.c1), int(x.c2), int(x.c4), int(x.c5), int(x.c6), int(x.c7)] for x in keep.itertuples()]
     now = dt.datetime.now(ZoneInfo("Asia/Seoul"))
@@ -403,7 +425,7 @@ def main():
             "passed": int((keep["score"] == 8).sum()), "near": int((keep["score"] == 7).sum()),
             "unknown_cap": int(keep["market_cap"].isna().sum()), "min_cap": MIN_CAP,
             "corr_period": sec["corr_period"]}
-    write_json({"meta": meta, "cols": cols, "rows": rows, "peers": peers}, os.path.join(state, "trend.json"))
+    write_json({"meta": meta, "cols": cols, "rows": rows, "peers": peers, "sectors": totals}, os.path.join(state, "trend.json"))
     log(f"완료: 계산 {len(df):,}개, 8개 충족 {meta['passed']}개, 7개 충족 {meta['near']}개, 시총 미확인 {meta['unknown_cap']}개, "
         f"{(time.time() - started) / 60:.1f}분")
 

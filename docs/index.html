@@ -40,7 +40,6 @@ h1{font-size:30px;line-height:1.2;font-weight:800;letter-spacing:-0.025em;margin
 .flabel{flex:0 0 76px;font-size:13px;color:var(--muted);font-weight:600}
 .chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;
   padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;line-height:1.3}
-.chip.more{border-style:dashed;color:var(--muted);cursor:default}
 .chip:hover{border-color:var(--accent)}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .chip small{font-size:12px;opacity:.72;margin-left:5px;font-variant-numeric:tabular-nums}
@@ -79,6 +78,16 @@ th[aria-sort="ascending"] button::after{content:" ↑"}
 .secbtn{all:unset;cursor:pointer;font-weight:600}
 .secbtn:hover{color:var(--accent);text-decoration:underline}
 .secbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.secpanel{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.secpanel h2{font-size:18px;margin:0;letter-spacing:-0.01em}
+.sechead{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.secpanel>p{margin:8px 0 10px;color:var(--muted);font-size:13px}
+.seclist{max-height:430px;overflow:auto;border-top:1px solid var(--line)}
+.seclist table{min-width:560px}
+.seclist th,.seclist td{padding:8px 9px}
+.seclist tr.on td{background:var(--accent-soft)}
+.bar{display:inline-block;vertical-align:middle;width:130px;height:8px;border-radius:4px;background:var(--fail);overflow:hidden;margin-right:10px}
+.bar i{display:block;height:100%;background:var(--pass)}
 .peers{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
 .peers h2{font-size:15px;margin:0 0 4px}
 .peers p{margin:0 0 10px;color:var(--muted);font-size:13px}
@@ -121,7 +130,6 @@ footer{margin-top:18px;color:var(--muted);font-size:12.5px}
     <section class="panel" aria-label="필터">
       <div class="frow" id="tierRow"><span class="flabel">시가총액</span></div>
       <div class="frow" id="groupRow"><span class="flabel">산업</span></div>
-      <div class="frow" id="secRow"><span class="flabel">상세 섹터</span></div>
       <div class="tools">
         <div class="frow">
           <div class="seg" role="group" aria-label="충족 조건 수">
@@ -142,6 +150,18 @@ footer{margin-top:18px;color:var(--muted);font-size:12.5px}
       </div>
     </section>
 
+    <section class="secpanel" aria-label="섹터 강세">
+      <div class="sechead">
+        <h2 id="secTitle"></h2>
+        <div class="seg" role="group" aria-label="섹터 구분" id="tabs"></div>
+      </div>
+      <p id="secNote"></p>
+      <div class="seclist" id="secBox"><table>
+        <thead><tr><th>상세 섹터</th><th>산업</th><th>조건을 충족한 회사</th><th class="num">섹터 전체 RS 중앙값</th></tr></thead>
+        <tbody id="secBody"></tbody>
+      </table></div>
+    </section>
+
     <section class="peers" id="peers" hidden></section>
     <div class="shown"><span id="shown"></span><button type="button" class="linkbtn" id="csv">표에 보이는 종목 CSV 받기</button></div>
     <div class="tablebox">
@@ -154,6 +174,7 @@ footer{margin-top:18px;color:var(--muted);font-size:12.5px}
     <details>
       <summary>조건 설명과 참고 사항</summary>
       <ol id="condList"></ol>
+      <p>강세 섹터는 스캔한 회사 중 절반 이상이 위에서 고른 조건을 충족한 상세 섹터입니다. 한 회사만으로 섹터 전체를 판단하지 않도록 스캔한 회사가 3곳 이상인 섹터만 넣고, 클래스 A·C처럼 한 회사가 여러 주식을 상장한 경우는 한 곳으로 셉니다. 펀드, ETN, 기업인수목적회사, 우선주는 업종이 아니라서 뺐습니다. 비율은 시가총액 필터와 상관없이 섹터 전체로 계산합니다.</p>
       <p>상세 섹터는 회사 매출에서 가장 큰 사업을 기준으로 나눴습니다. 섹터 상관계수는 <span id="corrPeriod"></span> 일간 수익률에서 S&amp;P 500(SPY)과 러셀 2000(IWM)을 따라 움직인 부분을 뺀 뒤, 같은 상세 섹터의 다른 종목들과 하나씩 구한 상관계수의 평균입니다. 조건을 못 채운 종목도 비교에 넣었습니다. 0.1보다 낮으면 같은 섹터와 거의 따로 움직였다는 뜻이고, 거래가 적거나 비교할 종목이 없으면 "-"로 표시합니다.</p>
       <p>RS는 IBD 상대강도 점수를 재현한 근사치입니다. 최근 3개월 수익률에 40%, 6·9·12개월 수익률에 각 20% 가중치를 준 뒤 스캔 종목 전체에서 1~99 백분위로 환산합니다.</p>
       <p>200일선 상승 기간과 RS 기준은 표 기준(최소 1개월, RS 70)부터 권장 기준(4~5개월, RS 80~90)까지 위에서 바꿀 수 있습니다. 상장 1년 미만 종목은 계산할 수 없어 제외됩니다.</p>
@@ -169,7 +190,7 @@ footer{margin-top:18px;color:var(--muted);font-size:12.5px}
 "use strict";
 const TIERS = ["초대형","대형","중형","소형","초소형","미확인"];
 const TIER_HINT = {"초대형":"$200B 이상","대형":"$10B~200B","중형":"$2B~10B","소형":"$300M~2B","초소형":"$50M~300M","미확인":"시총 정보 없음"};
-const S = {rows:[], meta:null, tiers:new Set(), groups:new Set(), sectors:new Set(), peers:{}, q:"", mode:8, rsMin:70, months:1, sort:"rs", dir:-1};
+const S = {rows:[], meta:null, tiers:new Set(), groups:new Set(), sectors:new Set(), peers:{}, q:"", tab:"strong", stats:new Map(), totals:{}, mode:8, rsMin:70, months:1, sort:"rs", dir:-1};
 const $ = id => document.getElementById(id);
 const fmtCap = v => v == null ? "-" : v >= 1e12 ? "$" + (v/1e12).toFixed(2) + "T" : v >= 1e9 ? "$" + (v/1e9).toFixed(1) + "B" : "$" + Math.round(v/1e6) + "M";
 const fmtPct = (v, sign) => v == null ? "-" : (sign && v > 0 ? "+" : "") + (v*100).toFixed(1) + "%";
@@ -225,9 +246,52 @@ function head(){
 
 function td(content, cls){ const d = el("td", cls); content instanceof Node ? d.appendChild(content) : d.textContent = content; return d; }
 
+const MIN_COS = 3, STRONG = 0.5;   // 강세 섹터: 스캔한 회사 3곳 이상, 그중 절반 이상 충족
+const TABS = [["strong","강세 섹터"],["partial","절반 미만 충족"],["few","회사 3곳 미만"],["all","전체 종목"]];
+
+function sectorStats(){
+  const met = new Map();
+  S.rows.forEach(r => { if (r.score >= S.mode) { if (!met.has(r.sector)) met.set(r.sector, new Set()); met.get(r.sector).add(r.co); } });
+  S.stats = new Map(Object.entries(S.totals).map(([name, [group, total, rs]]) => {
+    const n = met.has(name) ? met.get(name).size : 0, share = n / total;
+    return [name, {name, group, total, rs, n, share, tab: !n ? "none" : total < MIN_COS ? "few" : share >= STRONG ? "strong" : "partial"}];
+  }));
+}
+const inTab = sector => S.tab === "all" || (S.stats.has(sector) && S.stats.get(sector).tab === S.tab);
+
+function renderSectors(){
+  const all = [...S.stats.values()], what = S.mode === 8 ? "8개 조건을 모두" : "조건을 7개 이상", tabs = $("tabs");
+  tabs.innerHTML = "";
+  TABS.forEach(([key, label]) => {
+    const b = el("button", null, key === "all" ? label : label + " " + all.filter(s => s.tab === key).length);
+    b.type = "button"; b.setAttribute("aria-pressed", S.tab === key ? "true" : "false");
+    b.addEventListener("click", () => { S.tab = key; S.sectors.clear(); render(); });
+    tabs.appendChild(b);
+  });
+  $("secTitle").textContent = TABS.find(t => t[0] === S.tab)[1];
+  $("secNote").textContent = {
+    strong: "스캔한 회사 중 절반 이상이 " + what + " 충족한 섹터입니다. 비율이 높은 순서이고, 섹터를 누르면 그 종목만 봅니다.",
+    partial: "조건을 충족한 회사가 있지만 섹터의 절반이 안 됩니다. 섹터 전반보다 일부 종목만 오른 경우입니다.",
+    few: "스캔한 회사가 1~2곳뿐이라 섹터 전반이 강한지 판단하지 않았습니다.",
+    all: "섹터 강세와 상관없이 조건을 충족한 종목을 모두 보여 줍니다."}[S.tab];
+  const list = all.filter(s => s.tab === S.tab && (!S.groups.size || S.groups.has(s.group)))
+    .sort((a, b) => b.share - a.share || b.rs - a.rs || b.total - a.total);
+  $("secBox").hidden = S.tab === "all";
+  const body = $("secBody"); body.innerHTML = "";
+  if (!list.length) { const tr = el("tr"), d = td("해당하는 섹터가 없습니다.", "empty"); d.colSpan = 4; tr.appendChild(d); body.appendChild(tr); }
+  list.forEach(s => {
+    const tr = el("tr", S.sectors.has(s.name) ? "on" : null), b = el("button", "secbtn", s.name); b.type = "button";
+    b.setAttribute("aria-pressed", S.sectors.has(s.name) ? "true" : "false");
+    b.addEventListener("click", () => { S.sectors.has(s.name) ? S.sectors.delete(s.name) : S.sectors.add(s.name); render(); });
+    const cell = el("div"), bar = el("span", "bar"), fill = el("i"); fill.style.width = Math.round(s.share * 100) + "%"; bar.appendChild(fill);
+    cell.append(bar, s.total + "곳 중 " + s.n + "곳 (" + Math.round(s.share * 100) + "%)");
+    tr.append(td(b), td(s.group), td(cell), td(String(s.rs), "num rs")); body.appendChild(tr);
+  });
+}
+
 function currentView(){
   const q = S.q.trim().toLowerCase();
-  const pool = S.rows.filter(r => r.score >= S.mode);
+  const pool = S.rows.filter(r => r.score >= S.mode && inTab(r.sector));
   const view = pool.filter(r =>
     (!S.tiers.size || S.tiers.has(r.tier)) && (!S.groups.size || S.groups.has(r.group)) &&
     (!S.sectors.size || S.sectors.has(r.sector)) &&
@@ -256,23 +320,20 @@ function renderPeers(){
 
 function render(){
   S.rows.forEach(evaluate);
+  sectorStats();
+  // 기준이나 산업을 바꿔 목록에서 빠진 섹터는 선택도 해제
+  S.sectors.forEach(x => { if (!inTab(x) || (S.groups.size && S.stats.has(x) && !S.groups.has(S.stats.get(x).group))) S.sectors.delete(x); });
   const {pool, view} = currentView();
   $("cPass").textContent = S.rows.filter(r => r.score === 8).length.toLocaleString();
   $("cNear").textContent = S.rows.filter(r => r.score === 7).length.toLocaleString();
   const count = key => { const m = new Map(); pool.forEach(r => m.set(r[key], (m.get(r[key]) || 0) + 1)); return m; };
-  const tc = count("tier"), gc = count("group"), sc = new Map(), byCount = (a, b) => b[1] - a[1];
-  pool.forEach(r => { if (!S.groups.size || S.groups.has(r.group)) sc.set(r.sector, (sc.get(r.sector) || 0) + 1); });
-  S.sectors.forEach(x => { if (!sc.has(x)) S.groups.size ? S.sectors.delete(x) : sc.set(x, 0); });
+  const tc = count("tier"), gc = count("group"), byCount = (a, b) => b[1] - a[1];
   chips("tierRow", TIERS.filter(t => tc.has(t)).map(t => [t, tc.get(t)]), S.tiers, TIER_HINT);
   chips("groupRow", [...gc.entries()].sort(byCount), S.groups);
-  // 산업을 고르지 않으면 섹터가 200개가 넘어, 종목이 많은 20개와 이미 고른 섹터만 보여 줌
-  const all = [...sc.entries()].sort(byCount);
-  const few = S.groups.size ? all : all.filter(([k], i) => i < 20 || S.sectors.has(k));
-  chips("secRow", few, S.sectors);
-  if (few.length < all.length) $("secRow").appendChild(el("span", "chip more", "산업을 고르면 나머지 " + (all.length - few.length) + "개도 나옵니다"));
+  renderSectors();
   renderPeers();
 
-  $("shown").textContent = view.length.toLocaleString() + "개 종목";
+  $("shown").textContent = view.length.toLocaleString() + "개 종목" + (S.sectors.size ? " (선택한 섹터: " + [...S.sectors].join(", ") + ")" : "");
   const names = condNames();
   $("condList").innerHTML = ""; names.forEach(n => $("condList").appendChild(el("li", null, n)));
   const body = $("body"); body.innerHTML = "";
@@ -306,9 +367,9 @@ function render(){
 function downloadCsv(){
   const {view} = currentView();
   const names = condNames();
-  const header = ["티커","종목명","시총분류","시가총액($)","산업","상세섹터","섹터상관계수","현재가","RS","52주고가대비(%)","52주저가대비(%)","200일선상승(개월)","충족조건수"].concat(names.map((n, i) => "조건" + (i + 1)));
+  const header = ["티커","종목명","시총분류","시가총액($)","산업","상세섹터","섹터충족비율(%)","섹터상관계수","현재가","RS","52주고가대비(%)","52주저가대비(%)","200일선상승(개월)","충족조건수"].concat(names.map((n, i) => "조건" + (i + 1)));
   const esc = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const lines = [header.join(",")].concat(view.map(r => [r.t, r.name, r.tier, r.mcap, r.group, r.sector, r.corr, r.price, r.rs,
+  const lines = [header.join(",")].concat(view.map(r => [r.t, r.name, r.tier, r.mcap, r.group, r.sector, S.stats.has(r.sector) ? Math.round(S.stats.get(r.sector).share * 100) : "", r.corr, r.price, r.rs,
     r.from_high == null ? "" : (r.from_high*100).toFixed(1), r.from_low == null ? "" : (r.from_low*100).toFixed(1),
     (r.trend_days/21).toFixed(1), r.score].concat(r.conds.map(c => c ? "O" : "X")).map(esc).join(",")));
   const blob = new Blob(["\ufeff" + lines.join("\n")], {type:"text/csv;charset=utf-8"});
@@ -324,7 +385,7 @@ async function load(){
     const res = await fetch("data/trend.json", {cache:"no-cache"});
     if (!res.ok) throw new Error(res.status === 404 ? "nodata" : "HTTP " + res.status);
     const js = await res.json();
-    S.meta = js.meta; S.peers = js.peers || {};
+    S.meta = js.meta; S.peers = js.peers || {}; S.totals = js.sectors || {};
     S.rows = js.rows.map(row => Object.fromEntries(js.cols.map((c, i) => [c, row[i]])));
   } catch (e) {
     $("sub").textContent = "데이터를 불러오지 못했습니다.";
@@ -349,7 +410,7 @@ async function load(){
   $("rsMin").addEventListener("change", e => { S.rsMin = Number(e.target.value); render(); });
   $("months").addEventListener("change", e => { S.months = Number(e.target.value); render(); });
   $("q").addEventListener("input", e => { S.q = e.target.value; render(); });
-  $("reset").addEventListener("click", () => { S.tiers.clear(); S.groups.clear(); S.sectors.clear(); S.q = ""; $("q").value = ""; render(); });
+  $("reset").addEventListener("click", () => { S.tiers.clear(); S.groups.clear(); S.sectors.clear(); S.tab = "strong"; S.q = ""; $("q").value = ""; render(); });
   $("csv").addEventListener("click", downloadCsv);
   head(); render();
 }
