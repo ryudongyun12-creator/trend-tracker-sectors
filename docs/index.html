@@ -11,12 +11,14 @@
   --bg:#EEF2F4; --surface:#FFFFFF; --ink:#14202A; --muted:#58697A; --line:#D5DDE3;
   --accent:#0A7C9F; --accent-ink:#FFFFFF; --accent-soft:#DDEFF5;
   --pass:#1D7A55; --fail:#D3DADF; --down:#B2452F;
+  --brk:#0A6FB5; --pull:#C98500; --out:#B3261E; --cup:#9FB0BD; --cdn:#4A5A67; --m50:#8794A0; --m200:#B9C4CC;
 }
 @media (prefers-color-scheme: dark){
   :root{
     --bg:#0D1418; --surface:#141D23; --ink:#E1E8ED; --muted:#8A9AA8; --line:#25323B;
     --accent:#5BC6E4; --accent-ink:#0D1418; --accent-soft:#13303A;
     --pass:#47BD8A; --fail:#2B3640; --down:#E07A63;
+    --brk:#3987E5; --pull:#C98500; --out:#E0457A; --cup:#B9C6D0; --cdn:#5E707E; --m50:#7C8B98; --m200:#465663;
   }
 }
 *{box-sizing:border-box}
@@ -55,7 +57,7 @@ input[type=search]{width:220px;max-width:100%}
 
 .shown{margin:18px 2px 8px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .tablebox{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:1040px}
+table{border-collapse:collapse;width:100%;min-width:1200px}
 th,td{padding:11px 9px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
 tr:last-child td{border-bottom:0}
 th{font-size:12.5px;color:var(--muted);font-weight:600;background:var(--surface);position:sticky;top:0;z-index:1}
@@ -100,6 +102,28 @@ th[aria-sort="ascending"] button::after{content:" ↑"}
 .peers div{display:flex;gap:6px 16px;flex-wrap:wrap;font-variant-numeric:tabular-nums;font-size:14px}
 .peers a{color:var(--ink);font-weight:700;text-decoration:none;margin-right:5px}
 .peers a:hover{text-decoration:underline}
+.chartbtn{border:1px solid var(--line);background:transparent;color:var(--accent);border-radius:7px;font:inherit;font-size:12.5px;font-weight:600;padding:5px 10px;cursor:pointer}
+.chartbtn:hover{border-color:var(--accent)}
+.chartbtn[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.sig{display:inline-flex;align-items:center;gap:5px;font-weight:650}
+.mk{width:11px;height:11px;flex:none}
+.brk{fill:var(--brk);stroke:var(--brk)} .pull{fill:var(--pull);stroke:var(--pull)} .out{fill:var(--out);stroke:var(--out)} .warn{fill:var(--surface);stroke:var(--out)}
+tr.chartrow>td{padding:0;white-space:normal}
+.cbox{position:sticky;left:0;padding:12px 16px 16px;min-height:430px}
+.ctop{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:6px}
+.ctop label{display:inline-flex;gap:5px;align-items:center;font-size:13px;cursor:pointer;min-height:28px}
+.ctop input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.cnote{font-size:12.5px;color:var(--muted)}
+.plot{position:relative}
+.plot svg{display:block;width:100%;touch-action:pan-y}
+.plot text{font-size:11.5px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.tip{position:absolute;top:4px;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 3px 12px rgba(0,0,0,.14);font-variant-numeric:tabular-nums;max-width:230px;z-index:2}
+.log{margin-top:10px;max-height:210px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.log button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:96px 92px 1fr;gap:4px 10px;width:100%;padding:7px 12px;font-size:13px;cursor:pointer;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.log button:last-child{border-bottom:0}
+.log button:hover,.log button.on{background:var(--accent-soft)}
+.log button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.log small{font-size:13px;color:var(--muted)}
 .empty{padding:48px 20px;text-align:center;color:var(--muted)}
 .notice{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--accent-soft);color:var(--ink);font-size:14px}
 details{margin-top:22px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
@@ -114,6 +138,9 @@ footer{margin-top:18px;color:var(--muted);font-size:12.5px}
   .counts{gap:18px}
   .counts div{text-align:left}
   .flabel{flex-basis:100%}
+  .cbox{padding:10px 10px 14px}
+  .log button{grid-template-columns:96px 1fr}
+  .log small{grid-column:1/-1}
   input[type=search]{width:100%}
 }
 </style>
@@ -179,7 +206,7 @@ footer{margin-top:18px;color:var(--muted);font-size:12.5px}
     </section>
 
     <section class="peers" id="peers" hidden></section>
-    <div class="shown"><span id="shown"></span><button type="button" class="linkbtn" id="csv">표에 보이는 종목 CSV 받기</button></div>
+    <div class="shown"><span id="shown"></span><span><button type="button" class="linkbtn" id="allCharts">차트 모두 펼치기</button> <button type="button" class="linkbtn" id="csv">표에 보이는 종목 CSV 받기</button></span></div>
     <div class="tablebox">
       <table>
         <thead><tr id="head"></tr></thead>
@@ -195,6 +222,8 @@ footer{margin-top:18px;color:var(--muted);font-size:12.5px}
       <p>상세 섹터는 회사 매출에서 가장 큰 사업을 기준으로 나눴습니다. 섹터 상관계수는 <span id="corrPeriod"></span> 일간 수익률에서 S&amp;P 500(SPY)과 러셀 2000(IWM)을 따라 움직인 부분을 뺀 뒤, 같은 상세 섹터의 다른 종목들과 하나씩 구한 상관계수의 평균입니다. 조건을 못 채운 종목도 비교에 넣었습니다. 0.1보다 낮으면 같은 섹터와 거의 따로 움직였다는 뜻이고, 거래가 적거나 비교할 종목이 없으면 "-"로 표시합니다.</p>
       <p>RS는 IBD 상대강도 점수를 재현한 근사치입니다. 최근 3개월 수익률에 40%, 6·9·12개월 수익률에 각 20% 가중치를 준 뒤 스캔 종목 전체에서 1~99 백분위로 환산합니다.</p>
       <p>200일선 상승 기간과 RS 기준은 표 기준(최소 1개월, RS 70)부터 권장 기준(4~5개월, RS 80~90)까지 위에서 바꿀 수 있습니다. 상장 1년 미만 종목은 계산할 수 없어 제외됩니다.</p>
+      <p><b>차트의 돌파, 눌림, 이탈</b>은 "내 매수 패턴" 문서의 규칙으로 찾습니다. 돌파는 장중에 선을 넘은 날, 눌림은 돌파한 그 선까지 장중에 다시 내려온 날, 이탈은 돌파한 뒤 장중에 선보다 3%(빈 세모), 5%(채운 세모) 아래로 내려간 날입니다. 5%에 닿으면 그 선은 끝난 것으로 봅니다.</p>
+      <p>선은 두 가지로 자동으로 긋습니다. 박스·컵·신고점 선은 앞선 20거래일 중 가장 높았고 10거래일 넘게 깨지지 않은 고점이고, VCP 선은 최근 30거래일 안에서 하락 폭이 줄어든 마지막 고점입니다. 200일선 아래에 있거나 50일선 아래에서 튀어 오른 날은 돌파로 보지 않습니다. 선에서 떨어진 채 3거래일이 지난 뒤 다시 닿아야 새 눌림으로 세고, 돌파 뒤 65거래일까지만 따라갑니다. 이 숫자들은 문서에 없어 새로 정했습니다. 손으로 그은 선과 다를 수 있고, 기울어진 추세선은 찾지 않습니다. 차트 주가는 분할만 반영했습니다.</p>
       <p>주가는 Yahoo Finance, 종목 목록과 시가총액은 Nasdaq 스크리너 기준입니다. 상세 섹터는 이 사이트에서 직접 나눈 분류이고, 분류표에 없는 새 종목은 Nasdaq 산업 이름에 맞는 상세 섹터로 넣습니다.</p>
     </details>
   </div>
@@ -229,8 +258,10 @@ const COLS = [
   {key:"corr", label:"섹터 상관계수", num:true},
   {key:"price", label:"현재가", num:true}, {key:"rs", label:"RS", num:true},
   {key:"from_high", label:"52주 고가 대비", num:true}, {key:"from_low", label:"52주 저가 대비", num:true},
-  {key:"trend_days", label:"200일선 상승", num:true}, {key:"score", label:"조건 1~8"}
+  {key:"trend_days", label:"200일선 상승", num:true}, {key:"score", label:"조건 1~8"}, {key:"ago", label:"최근 신호"}, {key:null, label:"차트"}
 ];
+const SIG = {brk:"돌파", pull:"눌림", warn:"이탈 3%", out:"이탈 5%"};
+const LINE = {base:"박스·컵·신고점 선", vcp:"VCP 마지막 고점", re:"이탈했던 선 재돌파"};
 
 function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
@@ -252,9 +283,10 @@ function head(){
   COLS.forEach(c => {
     const th = el("th", c.num ? "num" : null);
     if (S.sort === c.key) th.setAttribute("aria-sort", S.dir < 0 ? "descending" : "ascending");
+    if (!c.key) { th.textContent = c.label; tr.appendChild(th); return; }
     const b = el("button", null, c.label); b.type = "button";
     b.addEventListener("click", () => {
-      if (S.sort === c.key) S.dir *= -1; else { S.sort = c.key; S.dir = (c.key === "t" || c.key === "sector") ? 1 : -1; }
+      if (S.sort === c.key) S.dir *= -1; else { S.sort = c.key; S.dir = ["t", "sector", "ago"].includes(c.key) ? 1 : -1; }
       head(); render();
     });
     th.appendChild(b); tr.appendChild(th);
@@ -321,6 +353,119 @@ function renderSectors(){
   });
 }
 
+/* ── 돌파, 눌림, 이탈 차트 ── */
+const NS = "http://www.w3.org/2000/svg", files = new Map();
+const C = {open:new Set(), all:false, show:{brk:true, pull:true, out:true}, span:126};
+const kindOf = k => k === "warn" ? "out" : k;
+const usd = v => "$" + v.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+const signed = v => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+function sv(tag, at, cls){ const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (cls) e.setAttribute("class", cls); return e; }
+const SHAPE = {brk:"M0,-6L6,5H-6Z", pull:"M0,-5.5A5.5,5.5 0 1 1 0,5.5A5.5,5.5 0 1 1 0,-5.5Z", warn:"M0,6L6,-5H-6Z", out:"M0,6L6,-5H-6Z"};
+function icon(k){ const s = sv("svg", {viewBox:"-7 -7 14 14", "aria-hidden":"true"}, "mk"); s.appendChild(sv("path", {d:SHAPE[k], "stroke-width":1.6}, k)); return s; }
+
+function loadChart(r){
+  if (!files.has(r.chart)) files.set(r.chart, fetch("data/charts/" + r.chart + ".json?v=" + Math.round(S.meta.timestamp)).then(x => { if (!x.ok) throw new Error("HTTP " + x.status); return x.json(); })
+    .catch(e => { files.delete(r.chart); throw e; }));
+  return files.get(r.chart).then(j => { const x = j.s[r.t]; return x.d ? x : {...x, d:j.cal.slice(-x.c.length)}; });
+}
+
+function describe(e){
+  if (e[1] === "brk") return LINE[e[5]] + " " + usd(e[2]) + ". 시가 " + signed(e[6]) + ", 종가 " + signed(e[7]) + (e[8] == null ? "" : ", 거래량 " + e[8].toFixed(1) + "배");
+  return "선 " + usd(e[2]) + "보다 저가 " + signed(e[4]);
+}
+
+function drawPlot(plot, x, pick, onPick){
+  const W = Math.max(280, plot.clientWidth), H = W < 560 ? 300 : 360, R = 54, top = 16, volH = 46, bot = 20, n = x.c.length, s = Math.max(0, n - C.span), N = n - s;
+  const PH = H - top - bot - volH - 8, sx = i => (i - s + .5) * (W - R) / N, bw = Math.max(1, Math.min(9, (W - R) / N * .66));
+  const ev = x.e.filter(e => e[0] >= s && C.show[kindOf(e[1])]), spans = C.show.brk ? x.e.filter(e => e[1] === "brk" && e[4] >= s) : [];
+  let lo = Math.min(...x.l.slice(s)), hi = Math.max(...x.h.slice(s)); spans.forEach(e => { lo = Math.min(lo, e[2]); hi = Math.max(hi, e[2]); });
+  const pad = (hi - lo) * .08; lo -= pad; hi += pad;
+  const sy = v => top + (hi - v) / (hi - lo) * PH, vm = Math.max(...x.v.slice(s)) || 1;
+  const svg = sv("svg", {viewBox:`0 0 ${W} ${H}`, height:H, role:"img", "aria-label":"일봉 차트와 돌파, 눌림, 이탈 표시. 같은 내용이 아래 목록에 있습니다."});
+  const raw = (hi - lo) / 5, p10 = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * p10).find(m => m >= raw);
+  for (let v = Math.ceil(lo / step) * step; v < hi; v += step){
+    svg.appendChild(sv("line", {x1:0, x2:W - R, y1:sy(v), y2:sy(v), stroke:"var(--line)", "stroke-width":.7}));
+    const t = sv("text", {x:W - R + 6, y:sy(v) + 4}); t.textContent = step < 1 ? v.toFixed(2) : step < 10 ? v.toFixed(1) : v.toLocaleString(); svg.appendChild(t);
+  }
+  let lastX = -99;
+  for (let i = s + 1; i < n; i++) if (x.d[i].slice(0, 7) !== x.d[i - 1].slice(0, 7) && sx(i) - lastX > 44 && sx(i) < W - R - 20){
+    lastX = sx(i); const m = +x.d[i].slice(5, 7), t = sv("text", {x:sx(i), y:H - 5}); t.textContent = m === 1 ? x.d[i].slice(0, 4) + "년" : m + "월"; svg.appendChild(t);
+  }
+  let up = "", dn = "", wu = "", wd = "", vol = "";
+  for (let i = s; i < n; i++){
+    const a = sy(Math.max(x.o[i], x.c[i])), b = Math.max(1, sy(Math.min(x.o[i], x.c[i])) - a), X = sx(i), u = x.c[i] >= x.o[i];
+    const w = `M${X.toFixed(1)},${sy(x.h[i]).toFixed(1)}V${sy(x.l[i]).toFixed(1)}`, q = `M${(X - bw / 2).toFixed(1)},${a.toFixed(1)}h${bw.toFixed(1)}v${b.toFixed(1)}h${(-bw).toFixed(1)}Z`;
+    if (u) { up += q; wu += w; } else { dn += q; wd += w; }
+    const vh = x.v[i] / vm * volH; vol += `M${(X - bw / 2).toFixed(1)},${H - bot}h${bw.toFixed(1)}v${(-vh).toFixed(1)}h${(-bw).toFixed(1)}Z`;
+  }
+  svg.append(sv("path", {d:vol, fill:"var(--fail)"}), sv("path", {d:wu, stroke:"var(--cup)"}), sv("path", {d:wd, stroke:"var(--cdn)"}), sv("path", {d:up, fill:"var(--cup)"}), sv("path", {d:dn, fill:"var(--cdn)"}));
+  [["m200", "--m200"], ["m50", "--m50"]].forEach(([k, c]) => {
+    let d = "", pen = false; for (let i = s; i < n; i++) { const v = x[k][i]; if (v == null || v < lo || v > hi) { pen = false; continue; } d += (pen ? "L" : "M") + sx(i).toFixed(1) + "," + sy(v).toFixed(1); pen = true; }
+    svg.appendChild(sv("path", {d, fill:"none", stroke:`var(${c})`, "stroke-width":1.5, "stroke-dasharray":k === "m200" ? "5 3" : "none"}));
+  });
+  spans.forEach(e => svg.appendChild(sv("line", {x1:sx(Math.max(s, e[0])) - bw, x2:sx(e[4]) + bw, y1:sy(e[2]), y2:sy(e[2]), stroke:"var(--brk)", "stroke-width":1.6})));
+  const below = new Map(), above = new Map();
+  const cross = sv("line", {y1:top, y2:H - bot, stroke:"var(--muted)", "stroke-width":.8, visibility:"hidden"}); svg.appendChild(cross);
+  ev.forEach(e => {   // 돌파는 봉 아래, 눌림과 이탈은 봉 위. 같은 날 겹치면 바깥쪽으로 쌓음
+    const low = e[1] === "brk", m = low ? below : above, k = m.get(e[0]) || 0; m.set(e[0], k + 1);
+    const y = low ? Math.min(H - bot - 6, sy(x.l[e[0]]) + 12 + k * 14) : Math.max(8, sy(x.h[e[0]]) - 11 - k * 14), g = sv("g", {transform:`translate(${sx(e[0]).toFixed(1)},${y.toFixed(1)})`});
+    if (pick === e) g.appendChild(sv("circle", {r:11, fill:"none", stroke:"var(--ink)", "stroke-width":1.8}));
+    g.append(sv("path", {d:SHAPE[e[1]], stroke:"var(--surface)", "stroke-width":4, fill:"none"}), sv("path", {d:SHAPE[e[1]], "stroke-width":1.6}, e[1]));
+    svg.appendChild(g);
+  });
+  const tip = el("div", "tip"); tip.hidden = true;
+  const at = c => { const b = svg.getBoundingClientRect(); return Math.max(s, Math.min(n - 1, s + Math.floor((c - b.left) / (b.width * (W - R) / W) * N))); };
+  const hover = c => {
+    const i = at(c); tip.innerHTML = "";
+    tip.append(el("b", null, x.d[i]), el("div", null, "시 " + usd(x.o[i]) + " 고 " + usd(x.h[i])), el("div", null, "저 " + usd(x.l[i]) + " 종 " + usd(x.c[i])));
+    if (i) tip.append(el("div", null, "전일 대비 " + signed((x.c[i] / x.c[i - 1] - 1) * 100)));
+    ev.filter(e => e[0] === i).forEach(e => { const q = el("div"), t = el("span", "sig"); t.append(icon(e[1]), SIG[e[1]]); q.append(t, " " + describe(e)); tip.appendChild(q); });
+    tip.hidden = false; cross.setAttribute("x1", sx(i)); cross.setAttribute("x2", sx(i)); cross.setAttribute("visibility", "visible");
+    const px = sx(i) * svg.clientWidth / W; tip.style.left = px > svg.clientWidth / 2 ? "" : px + 14 + "px"; tip.style.right = px > svg.clientWidth / 2 ? svg.clientWidth - px + 14 + "px" : "";
+  };
+  svg.addEventListener("pointermove", e => hover(e.clientX));
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+  svg.addEventListener("click", e => { const i = at(e.clientX), near = ev.filter(q => Math.abs(q[0] - i) <= 2).sort((a, b) => Math.abs(a[0] - i) - Math.abs(b[0] - i))[0]; if (near) onPick(near); });
+  plot.replaceChildren(svg, tip);
+}
+
+function chartBox(r){
+  const box = el("div", "cbox"); box.style.width = document.querySelector(".tablebox").clientWidth + "px"; box.dataset.t = r.t;
+  if (r.chart == null) { box.style.minHeight = "0"; box.textContent = "이 종목은 차트 자료가 없습니다."; return box; }
+  box.append(el("p", "sub", r.t + " 차트를 불러오는 중입니다."));
+  let x = null, pick = null;
+  const paint = () => {
+    const act = document.activeElement, back = act && box.contains(act) ? act.dataset.k : null;
+    box.innerHTML = ""; const topRow = el("div", "ctop"), checks = el("div", "frow"), seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "차트 기간");
+    const s = Math.max(0, x.c.length - C.span);
+    [["brk", "돌파"], ["pull", "눌림"], ["out", "이탈"]].forEach(([k, label]) => {
+      const l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = C.show[k]; c.dataset.k = "show-" + k;
+      c.addEventListener("change", () => { C.show[k] = c.checked; repaint(); });
+      l.append(c, icon(k), (k === "out" ? "이탈 5% " : label + " ") + x.e.filter(e => e[0] >= s && kindOf(e[1]) === k && e[1] !== "warn").length + "번"); checks.appendChild(l);
+    });
+    checks.appendChild(el("span", "cnote", "파란 선: 돌파한 선, 회색 실선: 50일선, 점선: 200일선"));
+    [[63, "3개월"], [126, "6개월"], [252, "1년"]].forEach(([d, t]) => { const b = el("button", null, t); b.type = "button"; b.dataset.k = "span-" + d; b.setAttribute("aria-pressed", C.span === d ? "true" : "false"); b.addEventListener("click", () => { C.span = d; repaint(); }); seg.appendChild(b); });
+    topRow.append(checks, seg); const plot = el("div", "plot"), log = el("div", "log"); box.append(topRow, plot, log);
+    const list = x.e.filter(e => e[0] >= s && C.show[kindOf(e[1])]).slice().reverse();
+    if (!list.length) log.appendChild(el("div", "empty", "이 기간에는 표시할 신호가 없습니다."));
+    const choose = e => { pick = pick === e ? null : e; const y = log.scrollTop; drawPlot(plot, x, pick, choose); mark(); log.scrollTop = y; const on = log.querySelector(".on"); if (on) log.scrollTop = Math.max(0, Math.min(on.offsetTop - log.offsetTop, log.scrollHeight)); };
+    const btns = list.map((e, i) => {
+      const b = el("button"), g = el("span", "sig"); b.type = "button"; b.dataset.k = "ev-" + i; g.append(icon(e[1]), SIG[e[1]]); b.append(el("span", null, x.d[e[0]]), g, el("small", null, describe(e)));
+      b.addEventListener("click", () => choose(e)); log.appendChild(b); return [e, b];
+    });
+    const mark = () => btns.forEach(([e, b]) => { b.className = pick === e ? "on" : ""; b.setAttribute("aria-pressed", pick === e ? "true" : "false"); });
+    drawPlot(plot, x, pick, choose); mark();
+    if (back) { const f = [...box.querySelectorAll("[data-k]")].find(q => q.dataset.k === back); if (f) f.focus({preventScroll:true}); }
+  };
+  box.start = () => { box.start = null; loadChart(r).then(d => { x = d; box.paint = paint; paint(); }).catch(() => { box.textContent = "차트를 불러오지 못했습니다. 차트 버튼을 닫았다가 다시 눌러 주세요."; }); };
+  seen.observe(box);
+  return box;
+}
+const seen = new IntersectionObserver(L => L.forEach(e => { if (e.isIntersecting) { seen.unobserve(e.target); if (e.target.start) e.target.start(); } }), {rootMargin:"400px"});
+const repaint = () => document.querySelectorAll(".cbox").forEach(b => { b.style.width = document.querySelector(".tablebox").clientWidth + "px"; if (b.paint) b.paint(); });
+let resizing; addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(repaint, 150); });
+const isOpen = t => C.all !== C.open.has(t);   // 모두 펼친 상태에서는 open이 닫은 종목 목록이 됨
+
 function currentView(){
   const q = S.q.trim().toLowerCase();
   const pool = S.rows.filter(r => r.score >= S.mode && inTab(r.sector));
@@ -368,6 +513,8 @@ function render(){
   $("shown").textContent = view.length.toLocaleString() + "개 종목" + (S.sectors.size ? " (선택한 섹터: " + [...S.sectors].join(", ") + ")" : "");
   const names = condNames();
   $("condList").innerHTML = ""; names.forEach(n => $("condList").appendChild(el("li", null, n)));
+  $("allCharts").textContent = C.all ? "차트 모두 접기" : "차트 모두 펼치기";
+  seen.disconnect();
   const body = $("body"); body.innerHTML = "";
   if (!view.length){
     const tr = el("tr"); const d = td("조건에 맞는 종목이 없습니다. 필터를 줄이거나 '7개 이상 충족'을 골라 보세요.", "empty");
@@ -391,7 +538,16 @@ function render(){
     const strip = el("div", "strip"); strip.setAttribute("aria-label", r.score + "/8 충족");
     r.conds.forEach((c, i) => { const cell = el("i", c ? "on" : null); cell.title = (i + 1) + ". " + names[i] + (c ? " (충족)" : " (미충족)"); strip.appendChild(cell); });
     tr.appendChild(td(strip));
+    const sg = el("div");
+    if (r.sig) { const q = el("span", "sig"); q.append(icon(r.sig[0]), SIG[r.sig[0]]); sg.append(q, el("span", "sm", r.sig[1].slice(5).replace("-", "/") + (r.ago ? ", " + r.ago + "거래일 전" : ", 마지막 거래일"))); } else sg.textContent = "-";
+    tr.appendChild(td(sg));
+    const cb = el("button", "chartbtn"); cb.type = "button"; cb.setAttribute("aria-label", r.t + " 차트");
+    const label = () => { cb.textContent = isOpen(r.t) ? "닫기" : "차트"; cb.setAttribute("aria-expanded", isOpen(r.t) ? "true" : "false"); };
+    const chartRow = () => { const c = el("tr", "chartrow"), d = td(chartBox(r)); d.colSpan = COLS.length; c.appendChild(d); return c; };
+    cb.addEventListener("click", () => { C.open.has(r.t) ? C.open.delete(r.t) : C.open.add(r.t); label(); if (isOpen(r.t)) tr.after(chartRow()); else if (tr.nextSibling && tr.nextSibling.className === "chartrow") tr.nextSibling.remove(); });
+    label(); tr.appendChild(td(cb));
     frag.appendChild(tr);
+    if (isOpen(r.t)) frag.appendChild(chartRow());
   });
   body.appendChild(frag);
 }
@@ -399,12 +555,12 @@ function render(){
 function downloadCsv(){
   const {view} = currentView();
   const names = condNames();
-  const header = ["티커","종목명","시총분류","시가총액($)","산업","상세섹터","섹터충족비율(%)","섹터RS중앙값","섹터평균200일선한달변화(%)","섹터평균200일선상승(개월)","섹터상관계수","현재가","RS","52주고가대비(%)","52주저가대비(%)","200일선상승(개월)","충족조건수"].concat(names.map((n, i) => "조건" + (i + 1)));
+  const header = ["티커","종목명","시총분류","시가총액($)","산업","상세섹터","섹터충족비율(%)","섹터RS중앙값","섹터평균200일선한달변화(%)","섹터평균200일선상승(개월)","섹터상관계수","현재가","RS","52주고가대비(%)","52주저가대비(%)","200일선상승(개월)","충족조건수","최근신호","최근신호날짜","신호선($)"].concat(names.map((n, i) => "조건" + (i + 1)));
   const esc = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const sec = r => { const s = S.stats.get(r.sector); return s ? [Math.round(s.share * 100), s.rs, s.slope, s.days == null ? "" : (s.days/21).toFixed(1)] : ["", "", "", ""]; };
   const lines = [header.join(",")].concat(view.map(r => [r.t, r.name, r.tier, r.mcap, r.group, r.sector, ...sec(r), r.corr, r.price, r.rs,
     r.from_high == null ? "" : (r.from_high*100).toFixed(1), r.from_low == null ? "" : (r.from_low*100).toFixed(1),
-    (r.trend_days/21).toFixed(1), r.score].concat(r.conds.map(c => c ? "O" : "X")).map(esc).join(",")));
+    (r.trend_days/21).toFixed(1), r.score, r.sig ? SIG[r.sig[0]] : "", r.sig ? r.sig[1] : "", r.sig ? r.sig[3] : ""].concat(r.conds.map(c => c ? "O" : "X")).map(esc).join(",")));
   const blob = new Blob(["\ufeff" + lines.join("\n")], {type:"text/csv;charset=utf-8"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = "trend_template_" + (S.meta.time_kst || "").slice(0, 10) + ".csv"; a.click();
@@ -420,6 +576,7 @@ async function load(){
     const js = await res.json();
     S.meta = js.meta; S.peers = js.peers || {}; S.totals = js.sectors || {};
     S.rows = js.rows.map(row => Object.fromEntries(js.cols.map((c, i) => [c, row[i]])));
+    S.rows.forEach(r => { r.ago = r.sig ? r.sig[2] : null; });
   } catch (e) {
     $("sub").textContent = "데이터를 불러오지 못했습니다.";
     showMsg(e.message === "nodata"
@@ -453,6 +610,7 @@ async function load(){
   // 200일선 값이 없는 예전 데이터면 그 두 기준은 숨김
   $("secSlopeBox").hidden = $("secMonthsBox").hidden = !Object.values(S.totals).some(v => v.length > 3);
   $("reset").addEventListener("click", () => { clearSec(); S.tiers.clear(); S.groups.clear(); S.sectors.clear(); S.tab = "strong"; S.q = ""; $("q").value = ""; render(); });
+  $("allCharts").addEventListener("click", () => { C.all = !C.all; C.open.clear(); render(); });
   $("csv").addEventListener("click", downloadCsv);
   head(); render();
 }

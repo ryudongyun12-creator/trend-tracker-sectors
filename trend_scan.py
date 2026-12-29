@@ -23,6 +23,8 @@ import numpy as np
 import pandas as pd
 import requests
 
+import signals
+
 MIN_CAP = 50e6
 TD_MONTH = 21
 LOW_GAIN, HIGH_WITHIN = 0.30, 0.25
@@ -248,16 +250,23 @@ def split_events(d):
     return [(day.strftime("%Y-%m-%d"), float(ratio)) for day, ratio in s[s > 0].items()]
 
 
+def adjusted(d):
+    """배당까지 반영한 고가·저가·종가. 트렌드 템플릿 계산용."""
+    k = d["Adj Close"] / d["Close"]
+    return pd.DataFrame({"High": d["High"] * k, "Low": d["Low"] * k, "Close": d["Adj Close"]})
+
+
 def download_all(symbols):
+    """({티커: 지표}, {티커: 배당을 뺀 실제 주가 일봉})"""
     import yfinance as yf
 
-    out = {}
+    out, bars = {}, {}
     batches = [symbols[i:i + CHUNK] for i in range(0, len(symbols), CHUNK)]
     for b, batch in enumerate(batches, start=1):
         data = None
         for attempt in range(4):
             try:
-                data = yf.download(batch, period="2y", interval="1d", auto_adjust=True, actions=True,
+                data = yf.download(batch, period="2y", interval="1d", auto_adjust=False, actions=True,
                                    group_by="ticker", threads=True, progress=False)
                 if data is not None and not data.empty:
                     break
@@ -269,14 +278,15 @@ def download_all(symbols):
                       if isinstance(data.columns, pd.MultiIndex) else {batch[0]: data})
             for sym, d in frames.items():
                 try:
-                    m = metrics(d[["High", "Low", "Close"]])
+                    m = metrics(adjusted(d))
                 except Exception:
                     m = None
                 if m:
                     out[sym] = {**m, "splits": split_events(d)}
+                    bars[sym] = d[["Open", "High", "Low", "Close", "Volume"]].astype("float32")
         log(f"[{b}/{len(batches)}] 주가 계산 (누적 {len(out):,}개)")
         time.sleep(1)
-    return out
+    return out, bars
 
 
 def refine_info(df, yahoo):
@@ -411,7 +421,7 @@ def main():
         uni = attach_saved(uni, saved, yahoo)
     log(f"종목 {len(uni):,}개 (출처: {source})")
 
-    res = download_all(uni["yf"].tolist())
+    res, bars = download_all(uni["yf"].tolist())
     if not res:
         raise RuntimeError("주가 데이터를 하나도 받지 못했습니다.")
     df = uni.merge(pd.DataFrame.from_dict(res, orient="index"), left_on="yf", right_index=True)
@@ -443,11 +453,19 @@ def main():
     log(f"상세 섹터를 못 찾은 종목 {len(unknown)}개: {' '.join(unknown[:50])}")
     peers = template_peers(sec, dict(zip(keep["yf"], keep["industry"])), set(df["yf"]))
     totals = sector_totals(sec, df, keep)
+    charts, last = {}, {}
+    for t in keep["yf"]:
+        try:
+            charts[t], last[t] = signals.chart(bars[t])
+        except Exception as e:                                 # 차트 하나가 실패해도 스캔 결과는 저장
+            log(f"  {t} 차트 실패({type(e).__name__}: {e})")
+    shard = signals.save(charts, os.path.join(state, "charts"))
     cols = ["t", "co", "name", "mcap", "tier", "group", "sector", "corr", "price", "rs", "from_high", "from_low",
-            "trend_days", "c1", "c2", "c4", "c5", "c6", "c7"]
+            "trend_days", "c1", "c2", "c4", "c5", "c6", "c7", "sig", "chart"]
     rows = [[x.yf, company_key(x.name, x.yf), x.name, r(x.market_cap), tier(x.market_cap), *where[x.yf],
              r(x.price), int(x.rs), r(x.from_high), r(x.from_low), int(x.trend_days),
-             int(x.c1), int(x.c2), int(x.c4), int(x.c5), int(x.c6), int(x.c7)] for x in keep.itertuples()]
+             int(x.c1), int(x.c2), int(x.c4), int(x.c5), int(x.c6), int(x.c7),
+             last.get(x.yf), shard.get(x.yf)] for x in keep.itertuples()]
     now = dt.datetime.now(ZoneInfo("Asia/Seoul"))
     meta = {"time_kst": now.strftime("%Y-%m-%d %H:%M"), "timestamp": now.timestamp(), "source": source,
             "fallback_reason": reason, "list_date": list_date, "universe": int(len(uni)), "evaluated": int(len(df)),
