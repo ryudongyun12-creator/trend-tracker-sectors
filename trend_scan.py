@@ -33,6 +33,7 @@ YAHOO_INFO_DAYS = 90  # Yahoo에서 받은 주식 수·섹터를 다시 받지 �
 SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "universe_seed.json")   # 2026-12-12 Nasdaq 목록
 YAHOO_SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "yahoo_seed.json")   # 그 목록에 없는 종목의 Yahoo 주식 수 (2026-12-24~25)
 SECTORS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sectors.json")    # 종목별 상세 섹터와 상관계수
+SLOPE_CLIP = 20       # 섹터 평균 200일선을 낼 때 종목 하나의 한 달 변화율을 ±20%로 제한
 PEERS = 15            # 섹터마다 보여 줄 비선정 비교 종목 수
 
 HEADERS = {
@@ -201,6 +202,13 @@ def universe_fallback():
 # ──────────────────────────────────────────────────────────────
 # 종목별 지표 (설정값과 무관한 부분)
 # ──────────────────────────────────────────────────────────────
+def rising_days(rising):
+    """200일선이 한 달 전보다 높은 상태가 끊기지 않고 이어진 거래일 수. 지금 오르는 중이 아니면 0."""
+    falls = np.flatnonzero(~rising)
+    streak = len(rising) - (falls[-1] + 1) if len(falls) else len(rising)
+    return int(streak + TD_MONTH) if streak > 0 else 0
+
+
 def metrics(d):
     d = d.dropna(subset=["Close"])
     c = d["Close"].to_numpy(dtype=float)
@@ -213,9 +221,8 @@ def metrics(d):
         return None
     with np.errstate(invalid="ignore"):
         rising = m200[TD_MONTH:] > m200[:-TD_MONTH]
-    falls = np.flatnonzero(~rising)
-    streak = len(rising) - (falls[-1] + 1) if len(falls) else len(rising)
-    trend_days = streak + TD_MONTH if streak > 0 else 0
+        slope = (m200[TD_MONTH:] / m200[:-TD_MONTH] - 1) * 100
+    trend_days = rising_days(rising)
     hi = np.nanmax(d["High"].to_numpy(dtype=float)[-252:])
     lo = np.nanmin(d["Low"].to_numpy(dtype=float)[-252:])
     if not (hi > 0 and lo > 0):
@@ -225,7 +232,8 @@ def metrics(d):
         return c[-1] / c[-1 - k] - 1
 
     return {
-        "price": p, "from_high": p / hi - 1, "from_low": p / lo - 1, "trend_days": int(trend_days),
+        "price": p, "from_high": p / hi - 1, "from_low": p / lo - 1, "trend_days": trend_days,
+        "slope": slope[~np.isnan(slope)],
         "rs_raw": 0.4 * ret(63) + 0.2 * ret(126) + 0.2 * ret(189) + 0.2 * ret(252),
         "c1": p > b and p > e, "c2": b > e, "c4": a > b and a > e, "c5": p > a,
         "c6": p >= lo * (1 + LOW_GAIN), "c7": p >= hi * (1 - HIGH_WITHIN),
@@ -352,8 +360,23 @@ def company_key(name, ticker):
     return re.sub(r"[^a-z0-9]", "", base) or ticker
 
 
+def sector_trend(slopes):
+    """(섹터 평균 200일선의 한 달 변화율 %, 그 평균이 이어서 오른 거래일 수).
+
+    종목마다 200일선이 21거래일 전보다 몇 % 변했는지 구해 날마다 단순 평균함. 상장한 지 얼마 안 된 종목이 많아
+    절반 이상의 값이 없는 날부터 그 이전은 쓰지 않음."""
+    n = max(map(len, slopes))
+    m = np.full((len(slopes), n), np.nan)
+    for i, x in enumerate(slopes):
+        m[i, n - len(x):] = np.clip(x, -SLOPE_CLIP, SLOPE_CLIP)
+    have = (~np.isnan(m)).sum(axis=0)
+    avg = np.nanmean(m[:, have * 2 >= len(slopes)], axis=0)
+    return round(float(avg[-1]), 2), rising_days(avg > 0)
+
+
 def sector_totals(sec, df, keep):
-    """상세 섹터별 [산업, 스캔한 회사 수, 스캔한 종목 전체의 RS 중앙값]. 충족 비율의 분모.
+    """상세 섹터별 [산업, 스캔한 회사 수, 스캔한 종목 전체의 RS 중앙값, 평균 200일선 한 달 변화율(%), 이어서 오른 거래일 수].
+    회사 수는 충족 비율의 분모.
 
     분류표에 있거나 시총 $50M 이상으로 확인된 종목만 셈. 펀드·ETN처럼 업종이 아닌 묶음은 뺌."""
     d = df[~(df["market_cap"] < MIN_CAP)]
@@ -362,7 +385,8 @@ def sector_totals(sec, df, keep):
     d = d.assign(group=[w[0] for w in where], sector=[w[1] for w in where],
                  co=[company_key(n, t) for n, t in zip(d["name"], d["yf"])])
     skip = set(sec["not_industry"])
-    return {name: [g["group"].iloc[0], int(g["co"].nunique()), int(g["rs"].median())]
+    return {name: [g["group"].iloc[0], int(g["co"].nunique()), int(g["rs"].median()),
+                   *sector_trend(list(g["slope"]))]
             for name, g in d.groupby("sector") if name not in skip}
 
 
